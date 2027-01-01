@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Смета серии · Дубль</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f6f4ee;color:#202c28;font:16px/1.45 system-ui,sans-serif}
+main{width:min(980px,92%);margin:32px auto}header,footer,.pair{display:flex;align-items:center;justify-content:space-between;gap:12px}
+b{font-size:21px;letter-spacing:2px}b:before{content:"";display:inline-block;background:repeating-linear-gradient(120deg,#ff704b 0 7px,transparent 7px 10px);width:32px;height:17px;margin-right:8px}
+h1{font-size:clamp(31px,5vw,47px);letter-spacing:-.05em;margin:28px 0 20px}
+.layout{display:grid;grid-template-columns:1.35fr 1fr;gap:20px;align-items:start}
+section,aside{padding:clamp(18px,3vw,30px);border-radius:24px;background:white}
+h2{font-size:19px;margin:0 0 15px}h2 span{color:#ac4729;font-size:14px;margin-right:8px}
+.fields{display:grid;grid-template-columns:1fr 1fr;gap:16px 12px}
+label{font-size:14px;font-weight:550;display:flex;flex-direction:column;justify-content:space-between;gap:6px;min-width:0}
+input,button{font:inherit;border:1px solid #d5dad4;border-radius:12px;padding:11px 12px;color:inherit}
+input{width:100%;font-size:17px;background:#fafbf8;font-weight:500}
+input:focus{outline:2px solid #31806c}input[aria-invalid=true]{outline:2px solid #db593a}
+button{cursor:pointer;background:transparent;font-size:14px;font-weight:600}button:hover{background:#e5ebe5}
+hr{border:0;border-top:1px solid #848f873d;margin:24px 0}aside{background:#143c33;color:white;position:sticky;top:15px}
+small,p,footer{font-size:14px;color:#58675e}p{margin:10px 0 0}aside small,aside p{color:#d1e4dc}
+strong{font-size:clamp(30px,4vw,40px);display:block;letter-spacing:-.04em;overflow-wrap:anywhere}
+.pair{margin:14px 0;font-size:15px}.pair span{text-align:right;font-weight:600;overflow-wrap:anywhere}
+#price{color:#c4f89c;font-size:32px}#copy{background:#c4f89c;border:none;color:#143c33;width:100%;margin-top:20px;padding:14px;font-size:16px}
+#copy:disabled{opacity:.5}footer{margin-top:16px}textarea{width:100%;height:175px}
+@media(max-width:740px){.layout{grid-template-columns:1fr}main{margin:18px auto}aside{position:static}header button{padding:9px}footer{flex-wrap:wrap}}
+</style>
+<main>
+<header><b>ДУБЛЬ</b><button id="demo">Загрузить пример</button></header>
+<h1>Сколько стоит серия?</h1>
+<div class="layout">
+<section>
+<h2><span>01</span>Генерация видео</h2>
+<div class="fields">
+<label>Количество сцен<input id="count" inputmode="numeric" placeholder="5"></label>
+<label>Секунд на сцену в среднем<input id="seconds" inputmode="decimal" placeholder="24"></label>
+<label>Кредитов за секунду<input id="rate" inputmode="decimal" placeholder="2"></label>
+<label>Цена кредита, ₽<input id="unit" inputmode="decimal" placeholder="1,50"></label>
+<label>Пересъёмки, сек. всего<input id="extra" inputmode="decimal" placeholder="0"></label>
+<label>Другие расходы, ₽<input id="other" inputmode="decimal" placeholder="0"></label>
+</div>
+<p>Чтобы узнать цену кредита, раздели стоимость подписки на число кредитов. В другие расходы добавь музыку, озвучку и картинки.</p>
+<hr>
+<h2><span>02</span>Работа и продажа</h2>
+<div class="fields">
+<label>Часы работы<input id="hours" inputmode="decimal" placeholder="0"></label>
+<label>Ставка за час, ₽<input id="hourly" inputmode="decimal" placeholder="0"></label>
+<label>Наценка, %<input id="markup" inputmode="decimal" placeholder="0"></label>
+<label>Цена для клиента, ₽<input id="sale" inputmode="decimal" placeholder="Не задана"></label>
+</div>
+</section>
+<aside aria-live="polite">
+<small>Себестоимость серии</small><strong id="total">—</strong>
+<div class="pair">Кредиты всего<span id="credits"></span></div>
+<div class="pair">Первый дубль<span id="base"></span></div>
+<div class="pair">Пересъёмки<span id="repeat"></span></div>
+<div class="pair">Другие расходы<span id="expenses"></span></div>
+<div class="pair">Твоя работа<span id="labor"></span></div>
+<hr><small>Цена с наценкой</small><strong id="price"></strong>
+<div class="pair">Прибыль до налогов<span id="profit"></span></div>
+<p id="note"></p>
+<button id="copy">Скопировать расчёт</button>
+<textarea hidden aria-label="Расчёт для копирования"></textarea>
+</aside>
+</div>
+<footer><span id="state">Расчёт остаётся в этом браузере</span><button id="clear">Очистить поля</button></footer>
+</main>
+<script>
+const el = id => document.getElementById(id);
+const inputs = [...document.querySelectorAll('input')];
+const fmt = n => n.toLocaleString('ru-RU',{maximumFractionDigits:2});
+const rub = n => fmt(n)+' ₽';
+const round = n => Math.round((n+Number.EPSILON)*100)/100;
+const key = 'dubl-v1';
+const area = document.querySelector('textarea');
+function fill(values){
+  inputs.forEach((field,i)=>field.value=values[i]??'');
+  update();
+}
+function update(){
+  area.hidden=true;
+  el('copy').textContent='Скопировать расчёт';
+  try{localStorage.setItem(key,JSON.stringify(inputs.map(f=>f.value)))}
+  catch{el('state').textContent='Сохранение в браузере недоступно'}
+  let error='';
+  const nums=inputs.map((field,i)=>{
+    const text=field.value.trim().replace(',','.');
+    const value=Number(text);
+    const bad=text!=='' && (!/^\d+(\.\d+)?$/.test(text)||value>10000000||
+      (i===0&&!Number.isInteger(value))||(i<4&&value<=0));
+    field.setAttribute('aria-invalid',String(bad));
+    if(bad&&!error)error='Проверь поле «'+field.parentElement.textContent+'». Введи число до 10 млн, для сцен — целое. Первые четыре значения должны быть больше нуля.';
+    return value;
+  });
+  const [count,seconds,rate,unit,extra,other,hours,hourly,markup,sale]=nums;
+  if(!error&&nums.slice(0,4).includes(0))error='Заполни первые четыре поля или загрузи пример.';
+  if(!error&&Boolean(hours)!==Boolean(hourly))error='Для расчёта работы укажи и часы, и ставку.';
+  const base=round(count*seconds*rate*unit),repeat=round(extra*rate*unit);
+  const labor=round(hours*hourly),expenses=round(other);
+  const total=round(base+repeat+labor+expenses),price=round(total*(1+markup/100));
+  const custom=el('sale').value.trim()!=='';
+  const profit=round((custom?round(sale):price)-total);
+  const credits=(count*seconds+extra)*rate;
+  if(!error&&Math.max(price,credits)>1e12)error='Слишком большой итог. Проверь числа.';
+  for(const [id,n] of Object.entries({total,credits,base,repeat,expenses,labor,price,profit}))
+    el(id).textContent=error?'—':id==='credits'?fmt(n):rub(n);
+  el('note').textContent=error||(custom?'Прибыль по цене клиента '+rub(round(sale))+'.':'Прибыль рассчитана по цене с наценкой.');
+  el('copy').disabled=!!error;
+  area.value='Смета серии\n'+[...document.querySelectorAll('aside small,aside strong,aside .pair,aside p')].map(e=>e.textContent.replace(/([а-яё])(?=[−\d-])/i,'$1 — ')).join('\n');
+}
+inputs.forEach(f=>f.oninput=update);
+el('demo').onclick=()=>fill([5,24,2,'1,50',20,80,3,1000,30,5000]);
+el('clear').onclick=()=>fill([]);
+el('copy').onclick=async()=>{
+  try{await navigator.clipboard.writeText(area.value);el('copy').textContent='Расчёт скопирован'}
+  catch{area.hidden=false;area.select();el('copy').textContent='Скопируй выделенный текст'}
+};
+let saved=[];
+try{saved=JSON.parse(localStorage.getItem(key))||[]}catch{}
+fill(saved);
+</script>
+</html>
