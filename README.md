@@ -4,6 +4,12 @@
 
 Сколько стоит серия с учётом неудачных дублей и собственного времени? «Дубль» считает расходы, цену с выбранной наценкой и прибыль до налогов. Работает без регистрации и внешних сервисов.
 
+## Why it matters
+
+Creating AI-generated videos can be expensive, especially when scenes need multiple attempts. Dubl helps AI creators, freelancers, and small studios calculate their production costs and set fair prices for clients. It includes generation costs, extra attempts, additional expenses, and working hours.
+
+I created this tool to simplify my own workflow and make it available to other creators. The project is free, open source, and works directly in a browser without registration. It is still in its early stages, and there is no reliable usage data yet.
+
 ## Первый расчёт
 
 1. Скачайте index.html и откройте в браузере на компьютере. На телефоне удобнее открыть опубликованный сайт.
